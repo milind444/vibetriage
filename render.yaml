@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: vibetriage
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # Render injects PORT automatically; do not hardcode it here.
+      - key: DATABASE_PATH
+        value: /app/data/vibetriage.db
+      - key: MODEL_PATH
+        value: /app/data/model.joblib
+      # Optional: set these in the Render dashboard to enable the LLM
+      # maintenance note. Without them, a deterministic note is generated.
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_BASE_URL
+        sync: false
+      - key: OPENAI_MODEL
+        sync: false

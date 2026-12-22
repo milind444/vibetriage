@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VibeTriage — Acoustic &amp; Vibration Health Triage</title>
+<meta name="description" content="Acoustic and vibration health triage for rotating machinery.">
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+
+<header class="site-header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" width="40" height="40" role="img" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="9" fill="#0f766e"/><path d="M6 20h5l3-8 5 16 4-11 3 3h8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <h1>VibeTriage</h1>
+        <p class="subtitle">Acoustic &amp; vibration health triage for rotating machinery</p>
+      </div>
+    </div>
+    <div class="header-status">
+      <span id="health-pill" class="health-pill is-loading" role="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="health-text">Checking service…</span>
+      </span>
+      <span id="version-text" class="version-text" aria-hidden="true"></span>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs-wrap" aria-label="Primary">
+  <div class="tabs" role="tablist" aria-label="VibeTriage sections">
+    <button type="button" class="tab is-active" role="tab" id="tab-triage" aria-selected="true" aria-controls="panel-triage" data-tab="triage">Live Triage</button>
+    <button type="button" class="tab" role="tab" id="tab-deepdive" aria-selected="false" aria-controls="panel-deepdive" data-tab="deepdive" tabindex="-1">Signal Deep-Dive</button>
+    <button type="button" class="tab" role="tab" id="tab-log" aria-selected="false" aria-controls="panel-log" data-tab="log" tabindex="-1">Inspection Log</button>
+    <button type="button" class="tab" role="tab" id="tab-about" aria-selected="false" aria-controls="panel-about" data-tab="about" tabindex="-1">About / Methodology</button>
+  </div>
+</nav>
+
+<main id="main" class="container">
+
+  <!-- LIVE TRIAGE -->
+  <section id="panel-triage" class="panel is-active" role="tabpanel" aria-labelledby="tab-triage" tabindex="0">
+    <div id="error-banner" class="error-banner" role="alert" hidden>
+      <strong>Something went wrong.</strong>
+      <span id="error-message"></span>
+      <button type="button" id="error-dismiss" class="btn btn-ghost btn-small">Dismiss</button>
+    </div>
+
+    <div class="layout-triage">
+      <!-- Controls -->
+      <div class="card controls-card">
+        <h2>Run a triage</h2>
+        <p class="muted">Choose a physics-modelled synthetic scenario, or upload a recorded signal. Results appear on the right and in Signal Deep-Dive.</p>
+
+        <div class="mode-toggle" role="radiogroup" aria-label="Input mode">
+          <button type="button" id="mode-synthetic" class="mode-btn is-active" role="radio" aria-checked="true" data-mode="synthetic">Synthetic scenario</button>
+          <button type="button" id="mode-upload" class="mode-btn" role="radio" aria-checked="false" data-mode="upload">Upload recording</button>
+        </div>
+
+        <form id="triage-form" novalidate>
+          <fieldset class="field-group">
+            <legend>Machine</legend>
+            <div class="form-grid">
+              <div class="field">
+                <label for="machine-id">Machine ID</label>
+                <input id="machine-id" name="machine_id" type="text" value="M-001" maxlength="64" autocomplete="off" required>
+              </div>
+              <div class="field">
+                <label for="machine-type">Machine type</label>
+                <select id="machine-type" name="machine_type">
+                  <option>Motor</option><option>Pump</option><option>Fan</option><option>Compressor</option><option>Other</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="rpm">Shaft speed (RPM)</label>
+                <input id="rpm" name="rpm" type="number" value="1480" min="60" max="30000" step="10" required>
+                <p class="hint">Sets 1× running frequency (RPM ÷ 60 Hz).</p>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset id="synthetic-fields" class="field-group">
+            <legend>Synthetic scenario</legend>
+            <div class="field">
+              <label for="scenario">Scenario</label>
+              <select id="scenario" name="scenario"></select>
+              <p id="scenario-desc" class="hint" aria-live="polite"></p>
+            </div>
+            <div class="field">
+              <label for="severity">Fault severity <output id="severity-out" for="severity">60%</output></label>
+              <input id="severity" name="severity" type="range" min="10" max="100" step="5" value="60">
+              <div class="range-labels" aria-hidden="true"><span>10% incipient</span><span>100% severe</span></div>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="duration">Duration</label>
+                <select id="duration" name="duration">
+                  <option value="1">1 second</option>
+                  <option value="2" selected>2 seconds</option>
+                  <option value="4">4 seconds</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sample-rate">Sample rate</label>
+                <select id="sample-rate" name="sample_rate">
+                  <option value="4000">4,000 Hz</option>
+                  <option value="8000" selected>8,000 Hz</option>
+                  <option value="16000">16,000 Hz</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="seed">Random seed</label>
+                <input id="seed" name="seed" type="number" value="42" min="0" max="999999" step="1">
+                <p class="hint">Same seed + settings = same signal.</p>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset id="upload-fields" class="field-group" hidden>
+            <legend>Upload recording</legend>
+            <div class="field">
+              <label for="file-input">Signal file (.wav or .csv)</label>
+              <input id="file-input" name="file" type="file" accept=".wav,.csv,audio/wav,text/csv">
+              <p class="hint">WAV: sample rate is read from the file. CSV: one numeric column (optional header), sample rate below.</p>
+              <p id="file-chosen" class="file-chosen" aria-live="polite"></p>
+            </div>
+            <div class="field">
+              <label for="csv-sample-rate">CSV sample rate (Hz)</label>
+              <input id="csv-sample-rate" name="csv_sample_rate" type="number" value="8000" min="100" max="192000" step="1">
+            </div>
+          </fieldset>
+
+          <button type="submit" id="run-btn" class="btn btn-primary btn-large">
+            <span id="run-spinner" class="spinner" aria-hidden="true" hidden></span>
+            <span id="run-label">Run Triage</span>
+          </button>
+          <p class="hint center">Analysis runs locally on this server. Nothing is uploaded to a third party.</p>
+        </form>
+      </div>
+
+      <!-- Results -->
+      <div class="results-column">
+        <div id="empty-state" class="card empty-state">
+          <svg viewBox="0 0 64 40" width="72" height="45" aria-hidden="true"><path d="M2 20h10l4-12 8 24 6-18 4 6h28" fill="none" stroke="#0f766e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/></svg>
+          <h2>No triage yet</h2>
+          <p>Pick a scenario — try <strong>Bearing wear at 70% severity</strong> — or upload a WAV/CSV recording, then press <strong>Run Triage</strong>.</p>
+          <p class="muted">You will get a health score, fault probabilities, the evidence behind them, and a prioritised checklist.</p>
+        </div>
+
+        <div id="results" hidden>
+          <div class="card result-head">
+            <div class="gauge-wrap">
+              <svg id="gauge" viewBox="0 0 140 140" width="140" height="140" role="img" aria-labelledby="gauge-title">
+                <title id="gauge-title">Health score gauge</title>
+                <circle cx="70" cy="70" r="58" fill="none" stroke="#e5e7eb" stroke-width="13"/>
+                <circle id="gauge-arc" cx="70" cy="70" r="58" fill="none" stroke="#16a34a" stroke-width="13" stroke-linecap="round" stroke-dasharray="364.4" stroke-dashoffset="364.4" transform="rotate(-90 70 70)"/>
+                <text id="gauge-value" x="70" y="72" text-anchor="middle" class="gauge-value">–</text>
+                <text x="70" y="92" text-anchor="middle" class="gauge-label">/ 100 health</text>
+              </svg>
+            </div>
+            <div class="result-head-main">
+              <div class="result-meta" id="result-meta"></div>
+              <h2 id="top-fault-label">—</h2>
+              <div class="badge-row">
+                <span id="severity-badge" class="badge">—</span>
+                <span class="stat-pill">Confidence <strong id="confidence-value">—</strong></span>
+                <span class="stat-pill">Anomaly score <strong id="anomaly-value">—</strong></span>
+              </div>
+              <p id="result-context" class="muted"></p>
+              <div class="result-actions">
+                <a id="pdf-link" class="btn btn-secondary" href="#" download>Download PDF report</a>
+                <button type="button" id="goto-deepdive" class="btn btn-ghost">View signal plots →</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Fault probabilities</h3>
+            <div id="prob-bars" class="prob-bars"></div>
+          </div>
+
+          <div class="card">
+            <h3>Signal metrics</h3>
+            <div id="metric-grid" class="metric-grid"></div>
+          </div>
+
+          <div class="card">
+            <h3>Why this diagnosis?</h3>
+            <ul id="reasoning-list" class="reasoning-list"></ul>
+            <div class="note-box">
+              <div class="note-head"><h4>Triage note</h4><span id="note-source" class="tag"></span></div>
+              <p id="note-text"></p>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Recommended checklist</h3>
+            <div class="checklist-grid">
+              <div class="check-col check-immediate"><h4>Immediate</h4><ul id="check-immediate"></ul></div>
+              <div class="check-col check-scheduled"><h4>Scheduled</h4><ul id="check-scheduled"></ul></div>
+              <div class="check-col check-safety"><h4>Safety</h4><ul id="check-safety"></ul></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DEEP DIVE -->
+  <section id="panel-deepdive" class="panel" role="tabpanel" aria-labelledby="tab-deepdive" tabindex="0" hidden>
+    <div id="deepdive-empty" class="card empty-state">
+      <h2>No signal to plot yet</h2>
+      <p>Run a triage on the <strong>Live Triage</strong> tab first — the waveform, spectrum and spectrogram for that result will appear here.</p>
+      <button type="button" class="btn btn-primary" data-goto="triage">Go to Live Triage</button>
+    </div>
+    <div id="deepdive-content" hidden>
+      <p class="muted" id="deepdive-context"></p>
+      <div class="card plot-card">
+        <div class="plot-head"><h3>Waveform</h3><span class="muted">Amplitude vs time</span></div>
+        <canvas id="plot-waveform" class="plot" height="240" role="img" aria-label="Waveform plot: signal amplitude against time"></canvas>
+      </div>
+      <div class="card plot-card">
+        <div class="plot-head">
+          <h3>FFT spectrum</h3>
+          <span class="legend"><span class="swatch swatch-measured"></span> Measured
+          <span class="swatch swatch-baseline"></span> Healthy baseline</span>
+        </div>
+        <canvas id="plot-fft" class="plot" height="280" role="img" aria-label="FFT spectrum plot: magnitude in decibels against frequency, with healthy baseline"></canvas>
+        <h4 class="peaks-title">Dominant peaks</h4>
+        <div id="peak-list" class="peak-list"></div>
+      </div>
+      <div class="card plot-card">
+        <div class="plot-head"><h3>Spectrogram</h3><span class="muted">Magnitude (dB): time →, frequency ↑</span></div>
+        <canvas id="plot-spectrogram" class="plot" height="300" role="img" aria-label="Spectrogram heatmap: magnitude by time and frequency"></canvas>
+        <div class="colorbar" aria-hidden="true"><span>quiet</span><div class="colorbar-gradient"></div><span>loud</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LOG -->
+  <section id="panel-log" class="panel" role="tabpanel" aria-labelledby="tab-log" tabindex="0" hidden>
+    <div class="card">
+      <div class="log-head">
+        <div><h2>Inspection Log</h2><p class="muted">Every triage run stored on this server, newest first.</p></div>
+        <button type="button" id="refresh-log" class="btn btn-secondary">↻ Refresh</button>
+      </div>
+      <p id="log-status" class="muted" aria-live="polite"></p>
+      <div class="table-wrap">
+        <table class="log-table">
+          <thead><tr>
+            <th scope="col">Time</th><th scope="col">Machine</th><th scope="col">Source / scenario</th>
+            <th scope="col">Health</th><th scope="col">Severity</th><th scope="col">Top fault</th>
+            <th scope="col">Confidence</th><th scope="col">Actions</th>
+          </tr></thead>
+          <tbody id="log-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  <section id="panel-about" class="panel" role="tabpanel" aria-labelledby="tab-about" tabindex="0" hidden>
+    <div class="card prose">
+      <h2>About / Methodology</h2>
+      <p><strong>VibeTriage</strong> is a triage aid for rotating machinery — motors, pumps, fans and compressors. It turns a short acoustic or vibration recording into a health score, a ranked fault diagnosis, the evidence behind it, and a prioritised inspection checklist, so a technician can decide <em>what to look at first</em>.</p>
+
+      <h3>Pipeline</h3>
+      <ol class="pipeline">
+        <li><strong>Acquire.</strong> Either generate a physics-modelled synthetic signal for a chosen scenario, or upload a WAV/CSV recording. The signal is validated, de-meaned and windowed.</li>
+        <li><strong>DSP features.</strong> Time-domain statistics (RMS, crest factor, kurtosis…), an FFT spectrum, harmonic ratios at 1×/2×/3× shaft speed, a high-frequency bearing band, band-energy ratios and dominant peaks are extracted.</li>
+        <li><strong>Models.</strong> An <em>IsolationForest</em> anomaly detector (trained on healthy signatures) scores how unusual the signal is, while a <em>ExtraTrees</em> fault classifier — trained on physics-modelled synthetic signatures for normal, bearing wear, misalignment, unbalance and cavitation — outputs calibrated class probabilities.</li>
+        <li><strong>Explain.</strong> Rule-based reasoning translates the strongest features into plain-language evidence (“2× harmonic dominates 1×…”), and a checklist is assembled by severity. An optional LLM may rephrase the triage note if an API key is configured; the diagnosis itself never depends on it.</li>
+        <li><strong>Report.</strong> The result is stored in the Inspection Log and can be downloaded as a PDF report for the maintenance record.</li>
+      </ol>
+
+      <h3>Feature definitions</h3>
+      <div class="table-wrap"><table class="doc-table">
+        <thead><tr><th scope="col">Feature</th><th scope="col">Meaning</th><th scope="col">Faults it helps separate</th></tr></thead>
+        <tbody>
+          <tr><td>RMS</td><td>Overall signal energy (root-mean-square amplitude).</td><td>General severity</td></tr>
+          <tr><td>Peak-to-peak</td><td>Max − min amplitude; excursion range.</td><td>Impacts, looseness</td></tr>
+          <tr><td>Crest factor</td><td>Peak ÷ RMS. High values mean spiky, impulsive signals.</td><td>Bearing wear, cavitation</td></tr>
+          <tr><td>Kurtosis</td><td>Tailliness of the amplitude distribution; &gt;3 suggests impacts.</td><td>Bearing wear</td></tr>
+          <tr><td>Skewness</td><td>Asymmetry of the amplitude distribution.</td><td>Rubbing, clipping</td></tr>
+          <tr><td>Spectral centroid</td><td>Energy-weighted mean frequency (Hz).</td><td>Cavitation, bearing (shifts up)</td></tr>
+          <tr><td>1× / 2× / 3× ratios</td><td>Energy at shaft speed and its harmonics, relative to total.</td><td>Unbalance (1×), misalignment (2×)</td></tr>
+          <tr><td>Bearing-band ratio</td><td>Energy in the high-frequency bearing resonance band.</td><td>Bearing wear</td></tr>
+          <tr><td>Band energies</td><td>Low / mid / high frequency energy shares.</td><td>Cavitation (broadband high)</td></tr>
+          <tr><td>Dominant peaks</td><td>Strongest FFT peaks (frequency + magnitude).</td><td>All — the fingerprint</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Fault signatures</h3>
+      <div class="table-wrap"><table class="doc-table">
+        <thead><tr><th scope="col">Fault</th><th scope="col">Classic signature</th><th scope="col">Typical first check</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Unbalance</strong></td><td>Dominant 1× shaft-speed peak, mostly radial, stable phase.</td><td>Inspect rotor/fan for fouling, missing balance weights; plan dynamic balancing.</td></tr>
+          <tr><td><strong>Misalignment</strong></td><td>Strong 2× (often ≥ 1×), axial vibration, harmonics.</td><td>Check coupling, soft foot, shaft alignment with dial/laser.</td></tr>
+          <tr><td><strong>Bearing wear</strong></td><td>Impulsive time signal (high crest/kurtosis), BPFO/BPFI defect frequencies and high-frequency resonance band energy.</td><td>Listen/feel bearing housing, check lubrication, schedule replacement.</td></tr>
+          <tr><td><strong>Cavitation</strong></td><td>Broadband high-frequency noise (“gravel” sound), raised spectral centroid, no single dominant tone.</td><td>Check suction pressure/NPSH, strainer, liquid level, operating point.</td></tr>
+          <tr><td><strong>Normal</strong></td><td>Low overall level, modest 1×, no impulsive or broadband excess.</td><td>Continue routine monitoring.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Health score &amp; severity</h3>
+      <p>The health score (0–100) combines the classifier’s normal-class probability, the anomaly score and signal energy. It maps to four bands: <span class="badge sev-healthy">Healthy</span> <span class="badge sev-advisory">Advisory</span> <span class="badge sev-warning">Warning</span> <span class="badge sev-critical">Critical</span> — from “keep monitoring” to “act now / consider shutdown”, following the checklist on each result.</p>
+
+      <h3>Limitations &amp; safety</h3>
+      <ul>
+        <li><strong>Triage aid, not a certified diagnosis.</strong> Models are trained on physics-modelled synthetic signatures, not on your specific machine fleet; real faults overlap and sensor placement matters.</li>
+        <li>Always verify with calibrated instruments and applicable standards (e.g. ISO 10816 / ISO 20816 vibration severity zones) and a qualified technician before shutting down or opening equipment.</li>
+        <li>Follow site lockout/tagout and PPE procedures. Never reach into running machinery to “get a better recording”.</li>
+        <li>Short recordings, clipping, background noise and wrong RPM/sample-rate entries all degrade accuracy — check the inputs on the result before acting.</li>
+      </ul>
+
+      <h3>Privacy</h3>
+      <p>Processing is local: signals, features and history stay on this server. The only optional external call is an LLM used to phrase the triage note, and only if an API key is configured by the operator; it receives summary features, not raw audio. Without a key, notes are generated by local rules.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <p>VibeTriage v<span id="footer-version">1.0.0</span> · Triage aid only — verify with calibrated instruments and qualified personnel. · Local processing; history stored on this server.</p>
+</footer>
+
+<script src="/static/app.js" defer></script>
+</body>
+</html>
